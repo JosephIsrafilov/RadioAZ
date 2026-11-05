@@ -1,0 +1,493 @@
+[
+  {
+    "id": "araz",
+    "name": "Araz FM",
+    "status": "downloaded",
+    "source": "https://liveonlineradio.net/wp-content/uploads/2016/11/Araz-FM.jpg"
+  },
+  {
+    "id": "yurd",
+    "name": "Yurd FM",
+    "source": "https://yurdfm.az/logo.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "media",
+    "name": "Media FM",
+    "source": "https://mediafm.az/wp-content/uploads/2026/03/Media_Classic_309x309.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "xezer",
+    "name": "Xəzər FM",
+    "source": "http://xezerfm.az/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "asan",
+    "name": "ASAN Radio",
+    "source": "https://asanradio.az/radio/images/logo.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "avto",
+    "name": "AVTO FM",
+    "source": "https://avtofm.az/assets/favicon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "dalga",
+    "name": "Dalğa FM",
+    "source": "https://external-content.duckduckgo.com/iu/?u=http%3A%2F%2Fwww.pmg.az%2Fassets%2Fimages%2Flogos%2Fdalga%2520fm.jpg&f=1&nofb=1&ipt=b412b28afecdd19355decea45277c711c84b7d27dd8691bbf578c9c30db818f2&ipo=images",
+    "status": "downloaded"
+  },
+  {
+    "id": "planet",
+    "name": "Planet FM",
+    "source": "https://planetfm.az/assets/seo/planetfm_6a3d30fdbb94a0.35746318.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "naz",
+    "name": "NAZ Radio",
+    "status": "local_label",
+    "errors": [
+      "<urlopen error [Errno 11001] getaddrinfo failed>",
+      "<urlopen error [Errno 11001] getaddrinfo failed>"
+    ],
+    "source": null
+  },
+  {
+    "id": "realfm",
+    "name": "Real FM",
+    "status": "local_label",
+    "errors": [
+      "<urlopen error [Errno 11001] getaddrinfo failed>",
+      "<urlopen error [Errno 11001] getaddrinfo failed>"
+    ],
+    "source": null
+  },
+  {
+    "id": "kepez",
+    "name": "Kepez FM",
+    "status": "downloaded",
+    "source": "https://liveonlineradio.net/wp-content/uploads/2018/01/Kepez-FM.jpg"
+  },
+  {
+    "id": "enerji",
+    "name": "Radio Enerji",
+    "status": "local_label",
+    "errors": [
+      "<urlopen error [Errno 11001] getaddrinfo failed>",
+      "<urlopen error [Errno 11001] getaddrinfo failed>"
+    ],
+    "source": null
+  },
+  {
+    "id": "ictimai",
+    "name": "İctimai Radio",
+    "source": "https://itv.az/assets/favicon/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "fm106",
+    "name": "106.3 FM AZ",
+    "source": "https://liveonlineradio.net/wp-content/uploads/2018/01/106.3-FM.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "antira",
+    "name": "Anti Radio",
+    "source": "https://antiradio.net/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "autolife",
+    "name": "AutoLife Radio",
+    "status": "local_label",
+    "errors": [
+      "HTTP Error 404: Not Found",
+      "HTTP Error 404: Not Found"
+    ],
+    "source": null
+  },
+  {
+    "id": "vintage",
+    "name": "Vintage Radio AZ",
+    "status": "local_label",
+    "errors": [
+      "HTTP Error 410: Gone",
+      "HTTP Error 410: Gone"
+    ],
+    "source": null
+  },
+  {
+    "id": "saglam",
+    "name": "Sağlam Radio",
+    "status": "local_label",
+    "errors": [
+      "<urlopen error [Errno 11001] getaddrinfo failed>",
+      "<urlopen error [Errno 11001] getaddrinfo failed>"
+    ],
+    "source": null
+  },
+  {
+    "id": "boss",
+    "name": "Caspian Business",
+    "source": "https://boss.com.az/wp-content/uploads/2018/04/BOSS-MAGAZINE-LOGO.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "bakujazz",
+    "name": "Baku Jazz",
+    "source": "https://cdn-profiles.tunein.com/s354857/images/logod.jpg?t=639109095420000000",
+    "status": "downloaded"
+  },
+  {
+    "id": "mugam",
+    "name": "Media FM Muğam",
+    "source": "https://mediafm.az/wp-content/uploads/2026/02/Media_MugamLogo309x309.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "mediajazz",
+    "name": "Media FM Jazz",
+    "source": "https://mediafm.az/wp-content/uploads/2026/02/Media_JazzLogo309x309.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "mediarelax",
+    "name": "Media FM Relax",
+    "source": "https://mediafm.az/wp-content/uploads/2026/03/Media_Reax_309x309.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "bravo",
+    "name": "Bravo Radio",
+    "source": "https://bravosupermarket.az/site/templates/img/bravo-share.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "arazm",
+    "name": "Araz Market Radio",
+    "source": "https://arazmarket.az/favicon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "rahatm",
+    "name": "Rahat Market Radio",
+    "status": "local_label",
+    "errors": [
+      "HTTP Error 404: Not Found",
+      "HTTP Error 404: Not Found"
+    ],
+    "source": null
+  },
+  {
+    "id": "radio7",
+    "name": "Радио 7",
+    "status": "downloaded",
+    "source": "https://radio7.ru/og.jpeg"
+  },
+  {
+    "id": "europa",
+    "name": "Европа Плюс",
+    "source": "http://liveam.tv/img/2494.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "avtoradio",
+    "name": "Авторадио",
+    "status": "downloaded",
+    "source": "https://www.avtoradio.ru/design/images/site-design/avtoradio-logo200x200.jpg"
+  },
+  {
+    "id": "dorozhnoe",
+    "name": "Дорожное радио",
+    "source": "https://top-radio.ru/assets/image/radio/180/dorojnoe.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "rusradio",
+    "name": "Русское Радио",
+    "source": "https://cdn.onlineradiobox.com/img/l/8/248.v10.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "shanson",
+    "name": "Радио Шансон",
+    "status": "downloaded",
+    "source": "https://radioshanson.ru/apple-touch-icon.png"
+  },
+  {
+    "id": "hitfm",
+    "name": "Хит FM",
+    "source": "https://hitfm.ru/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "nashe",
+    "name": "Наше Радио",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/7/76/%D0%9D%D0%90%D0%A8%D0%95_%D0%A0%D0%90%D0%94%D0%98%D0%9E.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "maximum",
+    "name": "Радио Maximum",
+    "source": "http://maximum.ru/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "montecarlo",
+    "name": "Радио Монте-Карло",
+    "status": "downloaded",
+    "source": "https://montecarlo.ru/static/1200x630.jpg"
+  },
+  {
+    "id": "silver",
+    "name": "Серебряный дождь",
+    "source": "http://www.silver.ru/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "kommersant",
+    "name": "Коммерсантъ FM",
+    "source": "https://im.kommersant.ru/contentflex/images/favicons2020/apple-touch-icon-120.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "govmoskva",
+    "name": "Говорит Москва",
+    "status": "downloaded",
+    "source": "https://govoritmoskva.ru/favicon.ico"
+  },
+  {
+    "id": "zvezda",
+    "name": "Радио Звезда",
+    "source": "https://mcdn.tvzvezda.ru/storage/radiozvezda_images/2023/12/22/d6b3b37be6e74bf2b41fbbc2e160e3e9.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "rossii",
+    "name": "Радио России",
+    "status": "local_label",
+    "source": null
+  },
+  {
+    "id": "mayak",
+    "name": "Радио Маяк",
+    "status": "local_label",
+    "source": null
+  },
+  {
+    "id": "vesti",
+    "name": "Вести FM",
+    "source": "https://cdn-st1.smotrim.ru/smotrimru/i/favicon/apple-touch-icon-120x120.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "kniga",
+    "name": "Радио Книга",
+    "source": "https://radiokniga.com/rk.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "dacha",
+    "name": "Радио Дача",
+    "status": "downloaded",
+    "source": "https://radiodacha.ru/favicon.ico"
+  },
+  {
+    "id": "pioner",
+    "name": "Пионер FM",
+    "source": null,
+    "status": "local_label"
+  },
+  {
+    "id": "taxi",
+    "name": "Такси FM",
+    "status": "downloaded",
+    "source": "http://img.taxifm.ru/images/logo.png"
+  },
+  {
+    "id": "mir",
+    "name": "Радио Мир",
+    "source": "https://i.ibb.co/ygdPW3d/image.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "studio21",
+    "name": "Studio 21",
+    "source": "https://studio21.ru/favicon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "ultra",
+    "name": "Радио Ultra",
+    "source": "https://radioultra.ru/favicons/apple-touch-icon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "record",
+    "name": "Радио Рекорд",
+    "source": "https://www.radiorecord.ru/icons/apple-touch-icon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "dfm",
+    "name": "DFM",
+    "status": "downloaded",
+    "source": "https://dfm.ru/favicon.ico?4e1ef6187dbc406b"
+  },
+  {
+    "id": "retro",
+    "name": "Ретро FM",
+    "source": "https://retrofm.ru/tg.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "retro90",
+    "name": "Ретро FM 90-х",
+    "source": "https://retrofm.ru/tg.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "retro70",
+    "name": "Ретро FM 70-х",
+    "source": "https://retrofm.ru/tg.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "retroclub",
+    "name": "Радио Ретроклуб",
+    "source": "http://retroclub.online/images/apple-touch-icon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "relax",
+    "name": "Relax FM",
+    "source": "https://relax-fm.ru/design/images/img_for_design/icons/touch-icon-ipad.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "relaxjazz",
+    "name": "Relax Smooth Jazz",
+    "source": "https://top-radio.ru/assets/image/radio/180/relax-fm-smooth-jazz.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "business",
+    "name": "Business FM",
+    "source": "https://s.bfm.ru/images/popup/logo.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "vanya",
+    "name": "Радио Ваня",
+    "status": "downloaded",
+    "source": "https://radiovanya.ru/favicon.ico"
+  },
+  {
+    "id": "kp",
+    "name": "КП Радио",
+    "source": "https://radiokp.ru/modules/custom/dna_kpradio/modules/kp_favicon/img/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "sputnik",
+    "name": "Спутник",
+    "status": "downloaded",
+    "source": "https://cdn.radiosputnik.ru/i/og/radiosputnik.jpg"
+  },
+  {
+    "id": "choco",
+    "name": "Радио Шоколад",
+    "source": "https://chocoradio.ru/favicon.ico",
+    "status": "downloaded"
+  },
+  {
+    "id": "nostalgy",
+    "name": "Ностальжи",
+    "status": "local_label",
+    "errors": [
+      "<urlopen error timed out>"
+    ],
+    "source": null
+  },
+  {
+    "id": "rusrock",
+    "name": "Русский Рок",
+    "source": "https://topradio.mobi/screen/1630414047_russkii_rok_moskva_rossiya.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "humor",
+    "name": "Юмор FM",
+    "source": "https://www.veseloeradio.ru/design/images/assets/img/icons/touch-icon-ipad.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "dance90",
+    "name": "Дискотека 90-х",
+    "status": "downloaded",
+    "source": "https://www.radiorecord.ru/icons/logo300-300.jpg"
+  },
+  {
+    "id": "disc90",
+    "name": "DFM Дискач 90-х",
+    "source": "https://dfm.ru/favicon.ico?4e1ef6187dbc406b",
+    "status": "downloaded"
+  },
+  {
+    "id": "deep",
+    "name": "Radio Record Deep",
+    "source": "https://www.radiorecord.ru/icons/apple-touch-icon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "rusmix",
+    "name": "Record Russian Mix",
+    "source": "https://radiorecord.ru/icons/logo300-300.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "soloviev",
+    "name": "Соловьёв LIVE",
+    "source": "https://top-radio.ru/assets/image/radio/180/soloviev-fm.jpg",
+    "status": "downloaded"
+  },
+  {
+    "id": "mixadance",
+    "name": "Mixadance FM",
+    "source": "http://www.mixadance.fm/apple-touch-icon.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "zaycev",
+    "name": "Zaycev.FM Relax",
+    "status": "downloaded",
+    "source": "https://zaycev.fm/favicon.ico"
+  },
+  {
+    "id": "detskoe",
+    "name": "Детское радио",
+    "source": "https://detifm.ru//design/images/img_for_design/icons/apple-touch-icon-precomposed.png",
+    "status": "downloaded"
+  },
+  {
+    "id": "knigavsluh",
+    "name": "Радио Книга Вслух",
+    "status": "local_label",
+    "errors": [
+      "HTTP Error 404: Not Found",
+      "HTTP Error 404: Not Found"
+    ],
+    "source": null
+  },
+  {
+    "id": "lofi",
+    "name": "Lo-Fi Radio",
+    "source": null,
+    "status": "local_label"
+  }
+]

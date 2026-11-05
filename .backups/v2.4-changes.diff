@@ -1,0 +1,612 @@
+--- MainActivity.kt
++++ MainActivity.kt
+@@ -6,12 +6,7 @@
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import androidx.compose.animation.AnimatedVisibility
+-import androidx.compose.animation.core.animateFloatAsState
+-import androidx.compose.animation.core.infiniteRepeatable
+-import androidx.compose.animation.core.rememberInfiniteTransition
+-import androidx.compose.animation.core.RepeatMode
+ import androidx.compose.animation.core.tween
+-import androidx.compose.animation.core.animateFloat
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+@@ -33,7 +28,6 @@
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+-import androidx.compose.ui.draw.scale
+ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.LocalConfiguration
+@@ -45,6 +39,11 @@
+ import androidx.compose.ui.unit.sp
+ import androidx.media3.common.Player
+ import coil.compose.AsyncImage
++import coil.request.ImageRequest
++import coil.request.CachePolicy
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.compose.LocalLifecycleOwner
++import androidx.lifecycle.repeatOnLifecycle
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
+ 
+@@ -85,18 +84,9 @@
+ @Composable
+ private fun RadioApp() {
+     val ctx = LocalContext.current
+-    val scope = rememberCoroutineScope()
+-    // подключение к фоновому сервису + восстановление состояния
++    // Настройки восстанавливаются один раз на процесс, включая системное продолжение.
+     LaunchedEffect(Unit) {
+-        val favs = Prefs.favs(ctx)
+-        Radio.favs.clear(); Radio.favs.addAll(favs)
+-        Prefs.quality(ctx)?.let { name ->
+-            runCatching { Quality.valueOf(name) }.getOrNull()?.let { Radio.quality.value = it }
+-        }
+-        val last = Stations.find(Prefs.lastStation(ctx))
+-        if (last != null && Radio.current.value == null) {
+-            Radio.current.value = last
+-        }
++        Radio.loadPrefs(ctx)
+         Radio.connect(ctx)
+     }
+     DisposableEffect(Unit) {
+@@ -170,7 +160,7 @@
+             Text("Radio AZ", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextMain)
+             Text(
+             if (Radio.measuredMbh.value > 0.1)
+-                "%.1f МБ/час сейчас".format(Radio.measuredMbh.value)
++                "аудио ≈ %.1f МиБ/час".format(Radio.measuredMbh.value)
+             else "76 станций · экономия трафика",
+             fontSize = 11.sp, color = if (Radio.measuredMbh.value > 0.1) Good.copy(alpha = .8f) else TextDim
+         )
+@@ -186,7 +176,7 @@
+             Icon(Icons.Rounded.DataUsage, null, tint = Good, modifier = Modifier.size(15.dp))
+             Spacer(Modifier.width(6.dp))
+             Text(
+-                "%.1f МБ".format(Radio.megabytes.value),
++                Radio.appMegabytes.value?.let { "%.1f МБ всего".format(it) } ?: "счётчик недоступен",
+                 fontSize = 12.sp, color = TextMain, fontWeight = FontWeight.Medium
+             )
+             Spacer(Modifier.width(6.dp))
+@@ -203,8 +193,8 @@
+             ) {
+                 Text(
+                     when (Radio.quality.value) {
+-                        Quality.ECO -> "ECO"
+-                        Quality.BALANCED -> "BAL"
++                        Quality.ECO -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "ECO"
++                        Quality.BALANCED -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "BAL"
+                         Quality.HIGH -> "HQ"
+                     },
+                     color = when (Radio.quality.value) {
+@@ -253,9 +243,12 @@
+     }
+     Spacer(Modifier.height(3.dp))
+     Text(
+-        if (Radio.measuredMbh.value > 0.1)
+-            "факт: %.1f МБ/час".format(Radio.measuredMbh.value)
+-        else Radio.quality.value.hint,
++        when {
++            Radio.quality.value != Quality.HIGH && !Radio.hasAlt(st) ->
++                "Нет экономного потока · оригинал ~${(st.bitrate * 0.45).toInt()} МБ/час"
++            Radio.measuredMbh.value > 0.1 -> "аудио ≈ %.1f МиБ/час".format(Radio.measuredMbh.value)
++            else -> Radio.quality.value.hint
++        },
+         color = if (Radio.measuredMbh.value > 0.1) Good.copy(alpha = .7f) else TextDim.copy(alpha = .6f),
+         fontSize = 9.sp,
+         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+@@ -266,10 +259,13 @@
+ @Composable
+ private fun ClockCard() {
+     var now by remember { mutableStateOf(java.util.Calendar.getInstance()) }
+-    LaunchedEffect(Unit) {
+-        while (true) {
+-            now = java.util.Calendar.getInstance()
+-            delay(15_000)
++    val lifecycleOwner = LocalLifecycleOwner.current
++    LaunchedEffect(lifecycleOwner) {
++        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
++            while (true) {
++                now = java.util.Calendar.getInstance()
++                delay(60_000 - System.currentTimeMillis() % 60_000)
++            }
+         }
+     }
+     val hh = now.get(java.util.Calendar.HOUR_OF_DAY).toString().padStart(2, '0')
+@@ -507,9 +503,11 @@
+             ),
+         contentAlignment = Alignment.Center
+     ) {
++        Text(st.name.filter { it.isLetter() }.take(2).uppercase(), color = TextDim,
++            fontSize = if (size < 36.dp) 10.sp else 14.sp, fontWeight = FontWeight.Bold)
+         if (st.logo != null) {
+             AsyncImage(
+-                model = st.logo, contentDescription = null,
++                model = stationImage(st.logo), contentDescription = null,
+                 modifier = Modifier.fillMaxSize(),
+                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
+             )
+@@ -525,20 +523,23 @@
+ 
+ @Composable
+ private fun EqBars() {
+-    val t = rememberInfiniteTransition(label = "eq")
++    // Статичный индикатор: не запускает layout/анимации каждый кадр.
+     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+-        listOf(0, 120, 240).forEachIndexed { i, d ->
+-            val h by t.animateFloat(
+-                initialValue = 5f, targetValue = 15f,
+-                animationSpec = infiniteRepeatable(
+-                    tween(420 + i * 90, delayMillis = d), RepeatMode.Reverse
+-                ), label = "b$i"
+-            )
+-            Box(
+-                Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp))
+-                    .background(Accent)
+-            )
+-        }
++        listOf(7, 15, 10).forEach { h ->
++            Box(Modifier.width(3.dp).height(h.dp).clip(RoundedCornerShape(2.dp)).background(Accent))
++        }
++    }
++}
++
++/** В ECO логотипы только из кеша: список станций не тратит мобильный интернет. */
++@Composable
++private fun stationImage(url: String): ImageRequest {
++    val ctx = LocalContext.current
++    val eco = Radio.quality.value == Quality.ECO
++    return remember(url, eco, ctx) {
++        ImageRequest.Builder(ctx).data(url)
++            .networkCachePolicy(if (eco) CachePolicy.DISABLED else CachePolicy.ENABLED)
++            .size(320).crossfade(false).build()
+     }
+ }
+ 
+@@ -600,8 +601,10 @@
+                 .background(Brush.linearGradient(listOf(Accent, Accent2))),
+             contentAlignment = Alignment.Center
+         ) {
++            Text(st.name.filter { it.isLetter() }.take(2).uppercase(),
++                color = TextDim, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+             if (st.logo != null) AsyncImage(
+-                model = st.logo, contentDescription = null,
++                model = stationImage(st.logo), contentDescription = null,
+                 modifier = Modifier.fillMaxSize(),
+                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
+             ) else Text(
+@@ -659,9 +662,8 @@
+ 
+ @Composable
+ private fun PlayPauseButton(size: androidx.compose.ui.unit.Dp) {
+-    val scale by animateFloatAsState(if (Radio.playing.value) 1f else 1f, label = "s")
+     Box(
+-        Modifier.size(size).scale(scale).clip(CircleShape)
++        Modifier.size(size).clip(CircleShape)
+             .background(Brush.linearGradient(listOf(Accent, Accent2)))
+             .clickable { Radio.toggle() },
+         contentAlignment = Alignment.Center
+@@ -730,8 +732,10 @@
+                     .background(Brush.linearGradient(listOf(Accent, Accent2))),
+                 contentAlignment = Alignment.Center
+             ) {
++                Text(st.name.filter { it.isLetter() }.take(2).uppercase(),
++                    color = TextDim, fontSize = 60.sp, fontWeight = FontWeight.Bold)
+                 if (st.logo != null) AsyncImage(
+-                    model = st.logo, contentDescription = null,
++                    model = stationImage(st.logo), contentDescription = null,
+                     modifier = Modifier.fillMaxSize(),
+                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                 ) else Text(
+--- Prefs.kt
++++ Prefs.kt
+@@ -5,6 +5,9 @@
+ import androidx.datastore.preferences.core.stringPreferencesKey
+ import androidx.datastore.preferences.core.stringSetPreferencesKey
+ import androidx.datastore.preferences.preferencesDataStore
++import java.io.IOException
++import androidx.datastore.preferences.core.emptyPreferences
++import kotlinx.coroutines.flow.catch
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.flow.map
+ 
+@@ -17,21 +20,27 @@
+     private val KEY_QUALITY = stringPreferencesKey("quality")
+ 
+     suspend fun lastStation(ctx: Context): String? =
+-        ctx.ds.data.map { it[KEY_LAST] }.first()
++        ctx.ds.data.catch { e ->
++            if (e is IOException) emit(emptyPreferences()) else throw e
++        }.map { it[KEY_LAST] }.first()
+ 
+     suspend fun saveLast(ctx: Context, id: String) {
+         ctx.ds.edit { it[KEY_LAST] = id }
+     }
+ 
+     suspend fun favs(ctx: Context): Set<String> =
+-        ctx.ds.data.map { it[KEY_FAVS] ?: emptySet() }.first()
++        ctx.ds.data.catch { e ->
++            if (e is IOException) emit(emptyPreferences()) else throw e
++        }.map { it[KEY_FAVS] ?: emptySet() }.first()
+ 
+     suspend fun saveFavs(ctx: Context, ids: Set<String>) {
+         ctx.ds.edit { it[KEY_FAVS] = ids }
+     }
+ 
+     suspend fun quality(ctx: Context): String? =
+-        ctx.ds.data.map { it[KEY_QUALITY] }.first()
++        ctx.ds.data.catch { e ->
++            if (e is IOException) emit(emptyPreferences()) else throw e
++        }.map { it[KEY_QUALITY] }.first()
+ 
+     suspend fun saveQuality(ctx: Context, q: String) {
+         ctx.ds.edit { it[KEY_QUALITY] = q }
+--- Radio.kt
++++ Radio.kt
+@@ -10,6 +10,11 @@
+ import androidx.media3.session.MediaController
+ import androidx.media3.session.SessionToken
+ import com.google.common.util.concurrent.MoreExecutors
++import com.google.common.util.concurrent.ListenableFuture
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import android.net.TrafficStats
++import android.os.Process
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+@@ -37,9 +42,17 @@
+     val playing = mutableStateOf(false)
+     val buffering = mutableStateOf(false)
+     val error = mutableStateOf<String?>(null)
+-    val quality = mutableStateOf(Quality.BALANCED)
++    val quality = mutableStateOf(Quality.ECO)
+     val favs = mutableStateListOf<String>()
+     val megabytes = mutableStateOf(0.0)
++    /** Весь RX+TX UID приложения с начала процесса, включая изображения. */
++    val appMegabytes = mutableStateOf<Double?>(null)
++    private fun uidBytes(): Long? {
++        val rx = TrafficStats.getUidRxBytes(Process.myUid())
++        val tx = TrafficStats.getUidTxBytes(Process.myUid())
++        return if (rx < 0 || tx < 0) null else rx + tx
++    }
++    private var uidBaseline = uidBytes()
+     val sleepMinutes = mutableStateOf(0)
+     val connected = mutableStateOf(false)
+     /** Реальный битрейт играющего потока, kbps. */
+@@ -59,6 +72,10 @@
+             while (true) {
+                 delay(4_000)
+                 val sample = traffic.record(pendingTraffic.getAndSet(0), SystemClock.elapsedRealtime())
++                uidBytes()?.let { total ->
++                    val baseline = uidBaseline ?: total.also { uidBaseline = it }
++                    appMegabytes.value = (total - baseline).coerceAtLeast(0) / 1_000_000.0
++                }
+                 megabytes.value = sample.megabytes
+                 measuredMbh.value = sample.mebibytesPerHour
+             }
+@@ -73,6 +90,8 @@
+     fun resetTraffic() {
+         pendingTraffic.set(0)
+         traffic.reset(SystemClock.elapsedRealtime())
++        uidBaseline = uidBytes()
++        appMegabytes.value = null
+         megabytes.value = 0.0
+         measuredMbh.value = 0.0
+     }
+@@ -90,17 +109,41 @@
+     }
+ 
+     /** Подключиться к сервису. Вызывается из Activity. */
+-    private var connecting = false
++    private var connection: ListenableFuture<MediaController>? = null
++    private val prefsMutex = Mutex()
++    private var prefsLoaded = false
++
++    suspend fun loadPrefs(ctx: Context) = prefsMutex.withLock {
++        if (prefsLoaded) return@withLock
++        favs.clear()
++        favs.addAll(Prefs.favs(ctx))
++        quality.value = Prefs.quality(ctx)?.let { runCatching { Quality.valueOf(it) }.getOrNull() }
++            ?: Quality.ECO
++        if (current.value == null) current.value = Stations.find(Prefs.lastStation(ctx))
++        prefsLoaded = true
++    }
+ 
+     fun connect(ctx: Context, onState: () -> Unit = {}) {
+-        if (controller != null || connecting) return
+-        connecting = true
++        if (controller != null || connection != null) return
+         val token = SessionToken(ctx, ComponentName(ctx, RadioService::class.java))
+-        val future = MediaController.Builder(ctx, token).buildAsync()
++        val future = MediaController.Builder(ctx.applicationContext, token)
++            .setListener(object : MediaController.Listener {
++                override fun onDisconnected(disconnected: MediaController) {
++                    if (controller === disconnected) {
++                        controller = null
++                        connected.value = false
++                        playing.value = false
++                        buffering.value = false
++                        error.value = "Плеер отключён. Откройте приложение заново"
++                    }
++                }
++            }).buildAsync()
++        connection = future
+         future.addListener({
+-            connecting = false
++            if (connection !== future) return@addListener
+             runCatching {
+                 val c = future.get()
++                connection = null
+                 controller = c
+                 connected.value = true
+                 c.addListener(object : Player.Listener {
+@@ -136,7 +179,11 @@
+                 buffering.value = c.playbackState == Player.STATE_BUFFERING
+                 readBitrate(c)
+                 onState()
+-            }.onFailure { error.value = "Не удалось подключиться к плееру" }
++            }.onFailure {
++                connection = null
++                connected.value = false
++                error.value = "Не удалось подключиться к плееру"
++            }
+         }, MoreExecutors.directExecutor())
+     }
+ 
+@@ -154,6 +201,9 @@
+     }
+ 
+     fun release() {
++        val pending = connection
++        connection = null
++        pending?.let { MediaController.releaseFuture(it) }
+         controller?.release()
+         controller = null
+         connected.value = false
+@@ -177,6 +227,7 @@
+         current.value = station
+         val u = streamUrl(station)
+         android.util.Log.i("RadioAZ", "PLAY ${station.id} q=${quality.value} url=$u")
++        c.stop()
+         c.setMediaItem(station.toMediaItem(u))
+         c.prepare()
+         c.playWhenReady = true
+@@ -240,6 +291,7 @@
+         if (st == null || oldUrl == streamUrl(st, q)) return
+         val c = controller ?: return
+         val resume = c.playWhenReady
++        c.stop()
+         c.setMediaItem(st.toMediaItem(streamUrl(st, q)))
+         actualKbps.value = 0
+         if (resume) c.prepare()
+--- RadioService.kt
++++ RadioService.kt
+@@ -2,6 +2,19 @@
+ 
+ import android.app.PendingIntent
+ import android.content.Intent
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import androidx.media3.common.MediaItem
++import androidx.media3.common.PlaybackException
++import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
++import androidx.media3.exoplayer.analytics.AnalyticsListener
++import com.google.common.util.concurrent.SettableFuture
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.launch
+ import androidx.media3.common.AudioAttributes
+ import androidx.media3.common.C
+ import androidx.media3.common.Player
+@@ -25,6 +38,41 @@
+ 
+     private var session: MediaSession? = null
+     private var player: ExoPlayer? = null
++    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
++    private val handler = Handler(Looper.getMainLooper())
++    private var retry: Runnable? = null
++    private var retryAttempt = 0
++    private var readySince = 0L
++    private var requestGeneration = 0L
++
++    private fun cancelRetry() {
++        retry?.let { handler.removeCallbacks(it) }
++        retry = null
++    }
++
++    private fun retryStream(error: PlaybackException) {
++        cancelRetry()
++        // Ошибки формата, декодера, 4xx не лечим повторными загрузками.
++        if (error.errorCode !in setOf(
++                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
++                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
++                PlaybackException.ERROR_CODE_IO_UNSPECIFIED)) return
++        val p = player ?: return
++        if (!p.playWhenReady) return
++        if (readySince > 0 && SystemClock.elapsedRealtime() - readySince >= 60_000) retryAttempt = 0
++        readySince = 0
++        val delay = RetryPolicy.delayMs(retryAttempt++) ?: run {
++            p.playWhenReady = false
++            Radio.error.value = "Поток недоступен. Нажмите ▶ для повтора"
++            return
++        }
++        Radio.error.value = "Повтор подключения через ${delay / 1000} с"
++        val item = p.currentMediaItem
++        retry = Runnable {
++            retry = null
++            if (p.playWhenReady && p.currentMediaItem == item) p.prepare()
++        }.also { handler.postDelayed(it, delay) }
++    }
+ 
+     override fun onCreate() {
+         super.onCreate()
+@@ -38,7 +86,7 @@
+             .build()
+ 
+         val raw = OkHttpDataSource.Factory(http)
+-            .setUserAgent("RadioAZ/2.0")
++            .setUserAgent("RadioAZ/2.4")
+             .setDefaultRequestProperties(mapOf("Icy-MetaData" to "1"))
+ 
+         val counting = CountingFactory(DefaultDataSource.Factory(this, raw))
+@@ -51,7 +99,7 @@
+                     .build()
+             )
+             .setWakeMode(C.WAKE_MODE_LOCAL)
+-            .setMediaSourceFactory(DefaultMediaSourceFactory(counting))
++            .setMediaSourceFactory(DefaultMediaSourceFactory(counting).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0)))
+             .setAudioAttributes(
+                 AudioAttributes.Builder()
+                     .setUsage(C.USAGE_MEDIA)
+@@ -64,14 +112,49 @@
+ 
+         player!!.addListener(object : Player.Listener {
+             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
++                if (!playWhenReady) {
++                    requestGeneration++
++                    cancelRetry()
++                }
+                 // Пауза пользователя закрывает сеть; временная потеря audio focus — нет.
+                 if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
++                    retryAttempt = 0
+                     player?.stop()
+                 } else if (playWhenReady && player?.playbackState == Player.STATE_IDLE &&
+                     player?.mediaItemCount != 0) {
+                     // Продолжение из шторки после экономной паузы (STATE_IDLE).
++                    retryAttempt = 0
+                     player?.prepare()
+                 }
++            }
++
++            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
++                requestGeneration++
++                cancelRetry()
++                retryAttempt = 0
++                readySince = 0
++            }
++
++            override fun onPlaybackStateChanged(playbackState: Int) {
++                if (playbackState == Player.STATE_READY && readySince == 0L) {
++                    readySince = SystemClock.elapsedRealtime()
++                }
++                if (playbackState == Player.STATE_IDLE) cancelRetry()
++            }
++
++            override fun onPlayerError(error: PlaybackException) {
++                // Post: STATE_IDLE notification from the same failure must not cancel the new retry.
++                val generation = requestGeneration
++                handler.post {
++                    if (player != null && generation == requestGeneration) retryStream(error)
++                }
++                android.util.Log.w("RadioAZ", "stream_error code=${error.errorCodeName}")
++            }
++        })
++        player!!.addAnalyticsListener(object : AnalyticsListener {
++            override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime,
++                bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
++                android.util.Log.w("RadioAZ", "audio_underrun bufferMs=$bufferSizeMs gapMs=$elapsedSinceLastFeedMs")
+             }
+         })
+ 
+@@ -90,11 +173,18 @@
+                     mediaSession: MediaSession,
+                     controller: MediaSession.ControllerInfo
+                 ): com.google.common.util.concurrent.ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+-                    val last = Radio.current.value ?: Stations.all.first()
+-                    val items = listOf(last.toMediaItem(Radio.streamUrl(last)))
+-                    return com.google.common.util.concurrent.Futures.immediateFuture(
+-                        MediaSession.MediaItemsWithStartPosition(items, 0, 0L)
+-                    )
++                    val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
++                    serviceScope.launch {
++                        try {
++                            Radio.loadPrefs(this@RadioService)
++                            val last = Radio.current.value ?: Stations.all.first()
++                            future.set(MediaSession.MediaItemsWithStartPosition(
++                                listOf(last.toMediaItem(Radio.streamUrl(last))), 0, 0L))
++                        } catch (e: Exception) {
++                            future.setException(e)
++                        }
++                    }
++                    return future
+                 }
+             })
+             .build()
+@@ -111,6 +201,9 @@
+     }
+ 
+     override fun onDestroy() {
++        cancelRetry()
++        handler.removeCallbacksAndMessages(null)
++        serviceScope.cancel()
+         session?.release()
+         session = null
+         player?.release()
+--- Station.kt
++++ Station.kt
+@@ -6,14 +6,10 @@
+ import androidx.media3.common.MediaMetadata
+ import android.net.Uri
+ 
+-/** Качество = выбор потока с нужным битрейтом. */
+-/**
+- * Три режима качества. Дефолт — BALANCED (64 kbps AAC+): на слух в машине разницы с 128k
+- * почти нет, а трафика вдвое меньше.
+- */
++/** Качество выбирает URL, а не перекодирует уже скачанный звук. Дефолт — ECO. */
+ enum class Quality(val label: String, val hint: String) {
+-    ECO("Эконом", "32k · ~20 МБ/час"),
+-    BALANCED("Баланс", "64k · ~31 МБ/час"),
++    ECO("Эконом", "32k · ~14–16 МБ/час"),
++    BALANCED("Баланс", "48–64k · ~22–30 МБ/час"),
+     HIGH("Обычное", "оригинал · 60–160 МБ/час")
+ }
+ 
+@@ -38,7 +34,7 @@
+                     .setTitle(name)
+                     .setArtist(sub)
+                     .setAlbumTitle(sub)
+-                    .apply { logo?.let { setArtworkUri(Uri.parse(it)) } }
++                    // Не скачиваем обложки отдельным клиентом системной шторки.
+                     .build()
+             )
+         return b.build()
+--- TrafficMeter.kt
++++ TrafficMeter.kt
+@@ -6,17 +6,27 @@
+ 
+     private var totalBytes = 0L
+     private var lastTime: Long? = null
++    private data class Window(val bytes: Long, val elapsed: Long)
++    private val windows = ArrayDeque<Window>()
+ 
+     fun record(bytes: Long, now: Long): Sample {
+         totalBytes += bytes
+         val elapsed = lastTime?.let { now - it } ?: 0L
+         lastTime = now
+-        val rate = if (elapsed > 0) bytes * 3_600_000.0 / elapsed / 1_048_576.0 else 0.0
++        if (bytes == 0L) windows.clear()
++        if (elapsed > 0 && bytes > 0) {
++            windows.addLast(Window(bytes, elapsed))
++            // Около 24 секунд: сглаживаем порционную загрузку, сохраняя быстрый сброс на паузе.
++            while (windows.size > 6) windows.removeFirst()
++        }
++        val duration = windows.sumOf { it.elapsed }
++        val rate = if (duration > 0) windows.sumOf { it.bytes } * 3_600_000.0 / duration / 1_048_576.0 else 0.0
+         return Sample(totalBytes / 1_048_576.0, rate)
+     }
+ 
+     fun reset(now: Long) {
+         totalBytes = 0
++        windows.clear()
+         lastTime = now
+     }
+ }

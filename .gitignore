@@ -1,0 +1,21 @@
+# Build output
+build/
+app/build/
+.gradle/
+.kotlin/
+.tmp/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE
+.idea/
+*.iml
+.cxx/
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
