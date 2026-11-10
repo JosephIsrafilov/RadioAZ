@@ -1,6 +1,6 @@
 # Radio AZ 2.8 — название песни и исполнителя в эфире
 
-Актуальный APK: [RadioAZ-v2.8.apk](https://github.com/JosephIsrafilov/RadioAZ/releases/download/v2.8/RadioAZ-v2.8.apk).
+Актуальный APK: [RadioAZ-v2.8.apk](https://github.com/JosephIsrafilov/RadioAZ/raw/0b8de5c3c1affb966a1361b8244a2640b98e6836/release/RadioAZ-v2.8.apk).
 Версия Android: `versionName 2.8`, `versionCode 9`.
 
 ## Название трека в эфире
