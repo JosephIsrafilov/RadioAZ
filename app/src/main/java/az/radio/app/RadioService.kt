@@ -8,9 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Metadata
-import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -51,6 +48,11 @@ class RadioService : MediaSessionService() {
     private var requestGeneration = 0L
     private var keepErrorOnStop = false
     private var metadataStream: Pair<String, android.net.Uri?>? = null
+    private val streamMetadata = StreamMetadataListener(
+        stationName = { Stations.find(player?.currentMediaItem?.mediaId)?.name },
+        isActive = { player?.let { it.playbackState != Player.STATE_IDLE } == true },
+        publish = ::publishTrack,
+    )
 
     private fun publishTrack(track: NowPlayingTrack?) {
         Radio.nowPlaying.value = track
@@ -143,6 +145,7 @@ class RadioService : MediaSessionService() {
 
         // ~2 dB headroom for codec overshoot; no extra network traffic or boosting.
         player!!.volume = 0.8f
+        player!!.addListener(streamMetadata)
         player!!.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) {
@@ -166,6 +169,7 @@ class RadioService : MediaSessionService() {
                 val stream = mediaItem?.let { it.mediaId to it.localConfiguration?.uri }
                 if (stream != metadataStream) {
                     metadataStream = stream
+                    streamMetadata.reset()
                     Radio.nowPlaying.value = null
                 }
                 requestGeneration++
@@ -182,21 +186,9 @@ class RadioService : MediaSessionService() {
                 }
                 if (playbackState == Player.STATE_IDLE) {
                     cancelRetry()
+                    streamMetadata.reset()
                     publishTrack(null)
                 }
-            }
-
-            override fun onMetadata(metadata: Metadata) {
-                val p = player ?: return
-                // Ignore late metadata after stopping, before another source is prepared.
-                if (p.playbackState == Player.STATE_IDLE) return
-                val station = Stations.find(p.currentMediaItem?.mediaId) ?: return
-                val fields = MediaMetadata.Builder().populateFromMetadata(metadata).build()
-                val hasIcy = (0 until metadata.length()).any { metadata[it] is IcyInfo }
-                // Artwork, headers and unrelated tags must not erase the current song.
-                if (!hasIcy && fields.title == null) return
-                publishTrack(NowPlayingTrack.fromBroadcast(
-                    fields.title?.toString(), fields.artist?.toString(), station.name))
             }
 
             override fun onPlayerError(error: PlaybackException) {
