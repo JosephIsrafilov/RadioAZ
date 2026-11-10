@@ -47,6 +47,28 @@ class RadioService : MediaSessionService() {
     private var readySince = 0L
     private var requestGeneration = 0L
     private var keepErrorOnStop = false
+    private var metadataStream: Pair<String, android.net.Uri?>? = null
+    private val streamMetadata = StreamMetadataListener(
+        stationName = { Stations.find(player?.currentMediaItem?.mediaId)?.name },
+        isActive = { player?.let { it.playbackState != Player.STATE_IDLE } == true },
+        publish = ::publishTrack,
+    )
+
+    private fun publishTrack(track: NowPlayingTrack?) {
+        Radio.nowPlaying.value = track
+        val p = player ?: return
+        val item = p.currentMediaItem ?: return
+        val station = Stations.find(item.mediaId) ?: return
+        val metadata = station.toMediaItem().mediaMetadata.buildUpon()
+            .setTitle(track?.title ?: station.name)
+            .setArtist(track?.artist ?: if (track == null) station.sub else station.name)
+            .setStation(station.name)
+            .build()
+        if (item.mediaMetadata != metadata) {
+            // Media3 updates metadata in-place for an unchanged URI: no stream restart.
+            p.replaceMediaItem(p.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
+        }
+    }
 
     private fun cancelRetry() {
         retry?.let { handler.removeCallbacks(it) }
@@ -123,6 +145,7 @@ class RadioService : MediaSessionService() {
 
         // ~2 dB headroom for codec overshoot; no extra network traffic or boosting.
         player!!.volume = 0.8f
+        player!!.addListener(streamMetadata)
         player!!.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) {
@@ -143,6 +166,12 @@ class RadioService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val stream = mediaItem?.let { it.mediaId to it.localConfiguration?.uri }
+                if (stream != metadataStream) {
+                    metadataStream = stream
+                    streamMetadata.reset()
+                    Radio.nowPlaying.value = null
+                }
                 requestGeneration++
                 cancelRetry()
                 retryAttempt = 0
@@ -155,7 +184,11 @@ class RadioService : MediaSessionService() {
                 if (playbackState == Player.STATE_READY && readySince == 0L) {
                     readySince = SystemClock.elapsedRealtime()
                 }
-                if (playbackState == Player.STATE_IDLE) cancelRetry()
+                if (playbackState == Player.STATE_IDLE) {
+                    cancelRetry()
+                    streamMetadata.reset()
+                    publishTrack(null)
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -235,6 +268,7 @@ class RadioService : MediaSessionService() {
         player = null
         Radio.serviceReady = false
         Radio.servicePlayer = null
+        Radio.nowPlaying.value = null
         super.onDestroy()
     }
 }

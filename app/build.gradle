@@ -12,8 +12,9 @@ android {
         applicationId "az.radio.app"
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName "2.7"
+        versionCode 9
+        versionName "2.8"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -34,6 +35,8 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     implementation platform('androidx.compose:compose-bom:2024.09.03')
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.activity:activity-compose:1.9.2'
