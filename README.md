@@ -1,4 +1,7 @@
-# Radio AZ 2.7 — русское радио по жанрам
+# Radio AZ 2.8 — название песни и исполнителя в эфире
+
+Актуальный APK: [RadioAZ-v2.8.apk](https://github.com/JosephIsrafilov/RadioAZ/releases/download/v2.8/RadioAZ-v2.8.apk).
+Версия Android: `versionName 2.8`, `versionCode 9`.
 
 ## Название трека в эфире
 
