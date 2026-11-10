@@ -557,6 +557,34 @@ private fun stationImage(url: String): ImageRequest {
 
 // ---------- «сейчас играет» ----------
 @Composable
+private fun BroadcastTrackDetails() {
+    val track = Radio.nowPlaying.value
+    val showUnavailable = Radio.playing.value && Radio.error.value == null && !Radio.buffering.value
+    if (track == null && !showUnavailable) return
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp)
+            .clip(RoundedCornerShape(14.dp)).background(Accent.copy(alpha = .10f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("СЕЙЧАС ИГРАЕТ", color = TextDim, fontSize = 10.sp,
+            fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
+        Spacer(Modifier.height(5.dp))
+        if (track != null) {
+            Text(track.title, color = Accent3, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            track.artist?.let {
+                Text(it, color = TextMain, fontSize = 14.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
+        } else {
+            Text("Название трека пока недоступно", color = TextDim, fontSize = 12.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
 private fun NowPlayingCompact(onExpand: () -> Unit) {
     val st = Radio.current.value ?: return
     Row(
@@ -575,10 +603,11 @@ private fun NowPlayingCompact(onExpand: () -> Unit) {
                 when {
                     Radio.buffering.value -> "Загрузка…"
                     Radio.error.value != null -> Radio.error.value!!
-                    Radio.playing.value -> "В эфире · ${st.sub}"
+                    Radio.playing.value -> Radio.nowPlaying.value?.displayText ?: "Название трека пока недоступно"
                     else -> "Пауза"
                 },
-                color = if (Radio.playing.value) Accent3 else TextDim, fontSize = 11.sp
+                color = if (Radio.playing.value) Accent3 else TextDim, fontSize = 11.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
         IconButton(onClick = { Radio.prev() }) {
@@ -625,6 +654,7 @@ private fun NowPlayingBig(onExpand: () -> Unit, compact: Boolean = false) {
         Text(st.name, color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text(st.sub, color = TextDim, fontSize = 12.sp)
+        BroadcastTrackDetails()
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (Radio.playing.value) { EqBars(); Spacer(Modifier.width(8.dp)) }
@@ -755,6 +785,8 @@ private fun FullPlayer(onClose: () -> Unit) {
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Text("${st.sub} · ${st.bitrate} kbps ${st.codec}", color = TextDim, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                BroadcastTrackDetails()
                 Spacer(Modifier.height(24.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { Radio.prev() }, modifier = Modifier.size(56.dp)) {

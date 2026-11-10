@@ -42,6 +42,8 @@ object Radio {
         private set
 
     val current = mutableStateOf<Station?>(null)
+    /** Updated by the service from timed stream metadata, including while the UI is closed. */
+    val nowPlaying = mutableStateOf<NowPlayingTrack?>(null)
     val playing = mutableStateOf(false)
     val buffering = mutableStateOf(false)
     val error = mutableStateOf<String?>(null)
@@ -137,6 +139,7 @@ object Radio {
                         connected.value = false
                         playing.value = false
                         buffering.value = false
+                        nowPlaying.value = null
                         error.value = "Плеер отключён. Откройте приложение заново"
                     }
                 }
@@ -226,6 +229,7 @@ object Radio {
 
     fun play(station: Station) {
         val c = controller ?: return
+        nowPlaying.value = null
         error.value = null
         current.value = station
         val u = streamUrl(station)
@@ -256,6 +260,7 @@ object Radio {
     }
 
     fun stop() {
+        nowPlaying.value = null
         controller?.playWhenReady = false
         controller?.stop()
         playing.value = false
@@ -294,6 +299,7 @@ object Radio {
         if (st == null || oldUrl == streamUrl(st, q)) return
         val c = controller ?: return
         val resume = c.playWhenReady
+        nowPlaying.value = null
         c.stop()
         c.setMediaItem(st.toMediaItem(streamUrl(st, q)))
         actualKbps.value = 0
