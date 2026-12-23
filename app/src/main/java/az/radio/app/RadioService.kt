@@ -131,7 +131,7 @@ class RadioService : MediaSessionService() {
         player = ExoPlayer.Builder(this)
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+                    .setBufferDurationsMs(3_000, 8_000, 1_000, 1_500)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )

@@ -14,16 +14,16 @@ import java.util.concurrent.TimeUnit
 
 enum class PodcastLevel(val code: String, val label: String, val hint: String) {
     A1("A1", "A1 · Начальный", "Очень простой и медленный"),
-    A2("A2", "A2 · Базовый", "Простая речь, медленный темп"),
+    A2("A2", "A2 · Базовый", "Простая речь, короткие выпуски"),
     B1("B1", "B1 · Средний", "Короткие выпуски, чёткая дикция"),
-    B2("B2", "B2 · Выше среднего", "Живые новости, финансы и медицина"),
+    B2("B2", "B2 · Выше среднего", "Финансы, новости и медицина"),
     C1("C1", "C1 · Профи", "Клиническая неврология и наука")
 }
 
 enum class PodcastTopic(val label: String) {
     MEDICINE("Медицина и неврология"),
-    NEWS("Новости"),
     FINANCE("Финансы"),
+    NEWS("Новости"),
     GENERAL("Разговорный")
 }
 
@@ -45,6 +45,7 @@ data class PodcastEpisode(
     val audioUrl: String,
     val pubDate: String,
     val durationLabel: String,
+    val sizeLabel: String = "",
     val level: PodcastLevel,
     val topic: PodcastTopic,
 ) {
@@ -72,10 +73,10 @@ object PodcastCatalog {
     val all: List<PodcastShow> = listOf(
         // ================= A1 — НАЧАЛЬНЫЙ =================
         PodcastShow(
-            id = "voa_learning",
-            title = "VOA Learning English",
-            subtitle = "Упрощённый словарь, речь на треть медленнее",
-            feedUrl = "https://learningenglish.voanews.com/podcast/?zoneId=1689",
+            id = "bbc_easy",
+            title = "BBC Learning Easy English",
+            subtitle = "5 мин · самый простой английский от BBC",
+            feedUrl = "https://podcasts.files.bbci.co.uk/p0hsrwv5.rss",
             level = PodcastLevel.A1,
             topic = PodcastTopic.GENERAL,
             accentHex = 0xFF34D399
@@ -83,7 +84,7 @@ object PodcastCatalog {
         PodcastShow(
             id = "bbc_tews",
             title = "BBC The English We Speak",
-            subtitle = "Короткие выпуски по 2–3 мин · живые фразы",
+            subtitle = "2–3 мин · повседневные фразы и диалоги",
             feedUrl = "https://podcasts.files.bbci.co.uk/p02pc9zn.rss",
             level = PodcastLevel.A1,
             topic = PodcastTopic.GENERAL,
@@ -92,43 +93,25 @@ object PodcastCatalog {
 
         // ================= A2 — БАЗОВЫЙ =================
         PodcastShow(
-            id = "voa_health",
-            title = "VOA Health & Lifestyle",
-            subtitle = "Медицина и здоровье · медленный английский",
-            feedUrl = "https://learningenglish.voanews.com/podcast/?zoneId=955",
-            level = PodcastLevel.A2,
-            topic = PodcastTopic.MEDICINE,
-            accentHex = 0xFF2DD4BF
-        ),
-        PodcastShow(
-            id = "voa_as_it_is",
-            title = "VOA As It Is",
-            subtitle = "Ежедневные мировые новости · медленный темп",
-            feedUrl = "https://learningenglish.voanews.com/podcast/?count=20&zoneId=3521",
-            level = PodcastLevel.A2,
-            topic = PodcastTopic.NEWS,
-            accentHex = 0xFF2DD4BF
-        ),
-        PodcastShow(
             id = "bbc_6min",
             title = "BBC 6 Minute English",
-            subtitle = "6 минут · разбор лексики и понятные темы",
-            feedUrl = "https://feeds.bbci.co.uk/learningenglish/english/features/6-minute-english/rss",
+            subtitle = "6 мин · понятные темы, наука, здоровье и слова",
+            feedUrl = "https://podcasts.files.bbci.co.uk/p02pc9tn.rss",
             level = PodcastLevel.A2,
             topic = PodcastTopic.GENERAL,
             accentHex = 0xFF2DD4BF
         ),
+        PodcastShow(
+            id = "neurology_minute_a2",
+            title = "Neurology Minute (AAN)",
+            subtitle = "4 мин/день · краткие сводки по неврологии (удобно на 0.85x)",
+            feedUrl = "https://neurologyminute.libsyn.com/rss",
+            level = PodcastLevel.A2,
+            topic = PodcastTopic.MEDICINE,
+            accentHex = 0xFF2DD4BF
+        ),
 
         // ================= B1 — СРЕДНИЙ =================
-        PodcastShow(
-            id = "neurology_minute",
-            title = "Neurology Minute (AAN)",
-            subtitle = "4 мин/день · краткие сводки по неврологии",
-            feedUrl = "https://neurologyminute.libsyn.com/rss",
-            level = PodcastLevel.B1,
-            topic = PodcastTopic.MEDICINE,
-            accentHex = 0xFF22D3EE
-        ),
         PodcastShow(
             id = "npr_indicator",
             title = "The Indicator (Planet Money)",
@@ -147,21 +130,57 @@ object PodcastCatalog {
             topic = PodcastTopic.NEWS,
             accentHex = 0xFF22D3EE
         ),
+        PodcastShow(
+            id = "bbc_world_biz",
+            title = "BBC World Business Report",
+            subtitle = "18 мин · мировые финансы и рынки",
+            feedUrl = "https://podcasts.files.bbci.co.uk/p00fvhj7.rss",
+            level = PodcastLevel.B1,
+            topic = PodcastTopic.FINANCE,
+            accentHex = 0xFF22D3EE
+        ),
 
         // ================= B2 — ВЫШЕ СРЕДНЕГО =================
         PodcastShow(
-            id = "bmj_talk",
-            title = "BMJ Talk Medicine",
-            subtitle = "Клиническая медицина от British Medical Journal",
-            feedUrl = "http://feeds.bmj.com/bmjj/podcasts",
+            id = "financial_audit",
+            title = "Financial Audit (Caleb Hammer)",
+            subtitle = "Жёсткие и живые разборы личных финансов и долгов",
+            feedUrl = "https://feeds.megaphone.fm/ROOSTER4571910246",
             level = PodcastLevel.B2,
-            topic = PodcastTopic.MEDICINE,
+            topic = PodcastTopic.FINANCE,
+            accentHex = 0xFF4C8DFF
+        ),
+        PodcastShow(
+            id = "ramsey_show",
+            title = "The Ramsey Show",
+            subtitle = "Звонки слушателей о деньгах, долгах и инвестициях",
+            feedUrl = "https://feeds.megaphone.fm/RM4031649020",
+            level = PodcastLevel.B2,
+            topic = PodcastTopic.FINANCE,
+            accentHex = 0xFF4C8DFF
+        ),
+        PodcastShow(
+            id = "personal_finance_pod",
+            title = "The Personal Finance Podcast",
+            subtitle = "Практичные стратегии накопления и инвестиций",
+            feedUrl = "https://feeds.megaphone.fm/www.thepersonalfinancepodcast.com",
+            level = PodcastLevel.B2,
+            topic = PodcastTopic.FINANCE,
+            accentHex = 0xFF4C8DFF
+        ),
+        PodcastShow(
+            id = "freakonomics",
+            title = "Freakonomics Radio",
+            subtitle = "Скрытая экономика повседневной жизни",
+            feedUrl = "https://feeds.simplecast.com/Y8lFbOT4",
+            level = PodcastLevel.B2,
+            topic = PodcastTopic.FINANCE,
             accentHex = 0xFF4C8DFF
         ),
         PodcastShow(
             id = "bbc_business_daily",
             title = "BBC Business Daily",
-            subtitle = "Бизнес, рынки и мировая экономика",
+            subtitle = "22 мин · бизнес, рынки и мировая экономика",
             feedUrl = "https://podcasts.files.bbci.co.uk/p002vsxs.rss",
             level = PodcastLevel.B2,
             topic = PodcastTopic.FINANCE,
@@ -170,7 +189,7 @@ object PodcastCatalog {
         PodcastShow(
             id = "npr_planet_money",
             title = "NPR Planet Money",
-            subtitle = "Как устроены деньги и мировая экономика",
+            subtitle = "Увлекательные истории о деньгах и экономике",
             feedUrl = "https://feeds.npr.org/510289/podcast.xml",
             level = PodcastLevel.B2,
             topic = PodcastTopic.FINANCE,
@@ -183,6 +202,24 @@ object PodcastCatalog {
             feedUrl = "https://podcasts.files.bbci.co.uk/p02nq0gn.rss",
             level = PodcastLevel.B2,
             topic = PodcastTopic.NEWS,
+            accentHex = 0xFF4C8DFF
+        ),
+        PodcastShow(
+            id = "huberman_lab",
+            title = "Huberman Lab",
+            subtitle = "Нейробиология, мозг, сон и здоровье (Stanford)",
+            feedUrl = "https://feeds.megaphone.fm/hubermanlab",
+            level = PodcastLevel.B2,
+            topic = PodcastTopic.MEDICINE,
+            accentHex = 0xFF4C8DFF
+        ),
+        PodcastShow(
+            id = "bmj_talk",
+            title = "BMJ Talk Medicine",
+            subtitle = "Клиническая медицина от British Medical Journal",
+            feedUrl = "http://feeds.bmj.com/bmjj/podcasts",
+            level = PodcastLevel.B2,
+            topic = PodcastTopic.MEDICINE,
             accentHex = 0xFF4C8DFF
         ),
 
@@ -240,7 +277,8 @@ object PodcastCatalog {
  * Экономная загрузка RSS:
  * - потоковый разбор (останавливает чтение сразу после 15 свежих выпусков, не качая весь многомегабайтный архив XML);
  * - кэш в памяти на 60 минут;
- * - без загрузки тяжёлых обложек из сети.
+ * - без загрузки тяжёлых обложек из сети;
+ * - показывает размер выпуска в МБ из enclosure@length до запуска.
  */
 object PodcastFeedRepository {
     private const val CACHE_TTL_MS = 60 * 60_000L
@@ -281,7 +319,6 @@ object PodcastFeedRepository {
                     val body = resp.body ?: error("Пустой ответ RSS")
                     body.charStream().use { reader ->
                         val items = parseRss(reader, show)
-                        // Закрываем соединение сразу после первых MAX_EPISODES, не докачивая хвост RSS.
                         call.cancel()
                         items
                     }
@@ -307,6 +344,7 @@ object PodcastFeedRepository {
         var audioUrl = ""
         var pubDate = ""
         var duration = ""
+        var lengthBytes = 0L
         var guid = ""
         var currentTag = ""
 
@@ -322,18 +360,23 @@ object PodcastFeedRepository {
                         audioUrl = ""
                         pubDate = ""
                         duration = ""
+                        lengthBytes = 0L
                         guid = ""
                     } else if (inItem && tag == "enclosure") {
                         val url = parser.getAttributeValue(null, "url").orEmpty().trim()
                         val type = parser.getAttributeValue(null, "type").orEmpty().lowercase()
+                        val len = parser.getAttributeValue(null, "length")?.trim()?.toLongOrNull() ?: 0L
                         if (url.isNotEmpty() && (type.isEmpty() || type.startsWith("audio") || url.contains(".mp3", true) || url.contains(".m4a", true))) {
                             audioUrl = url
+                            if (len > 0L) lengthBytes = len
                         }
                     } else if (inItem && tag == "media:content" && audioUrl.isEmpty()) {
                         val url = parser.getAttributeValue(null, "url").orEmpty().trim()
                         val type = parser.getAttributeValue(null, "type").orEmpty().lowercase()
+                        val len = parser.getAttributeValue(null, "fileSize")?.trim()?.toLongOrNull() ?: 0L
                         if (url.isNotEmpty() && (type.startsWith("audio") || url.contains(".mp3", true))) {
                             audioUrl = url
+                            if (len > 0L) lengthBytes = len
                         }
                     }
                 }
@@ -365,6 +408,7 @@ object PodcastFeedRepository {
                                     audioUrl = cleanUrl,
                                     pubDate = formatPubDate(pubDate.trim()),
                                     durationLabel = formatDurationTag(duration.trim()),
+                                    sizeLabel = formatSizeMb(lengthBytes),
                                     level = show.level,
                                     topic = show.topic,
                                 )
@@ -379,6 +423,12 @@ object PodcastFeedRepository {
             event = parser.next()
         }
         return episodes
+    }
+
+    internal fun formatSizeMb(bytes: Long): String {
+        if (bytes < 100_000L) return ""
+        val mb = bytes / 1_048_576.0
+        return if (mb >= 10.0) "~%.0f МБ".format(mb) else "~%.1f МБ".format(mb)
     }
 
     internal fun formatPubDate(raw: String): String {

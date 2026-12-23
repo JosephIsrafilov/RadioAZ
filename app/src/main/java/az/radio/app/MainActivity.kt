@@ -752,6 +752,9 @@ private fun PodcastEpisodesView(show: PodcastShow, onBack: () -> Unit) {
                                     if (ep.durationLabel.isNotEmpty()) {
                                         Text("· ${ep.durationLabel}", color = Accent3, fontSize = 11.sp)
                                     }
+                                    if (ep.sizeLabel.isNotEmpty()) {
+                                        Text("· ${ep.sizeLabel}", color = TextDim, fontSize = 11.sp)
+                                    }
                                     if (savedMs > 3_000L) {
                                         Text("· с ${formatMillis(savedMs)}", color = Good, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                     }
