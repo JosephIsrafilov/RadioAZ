@@ -7,27 +7,27 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -50,14 +50,18 @@ class RadioService : MediaSessionService() {
     private var metadataStream: Pair<String, android.net.Uri?>? = null
     private val streamMetadata = StreamMetadataListener(
         stationName = { Stations.find(player?.currentMediaItem?.mediaId)?.name },
-        isActive = { player?.let { it.playbackState != Player.STATE_IDLE } == true },
+        isActive = { player?.let { it.playbackState != Player.STATE_IDLE && !isPodcastItem(it.currentMediaItem) } == true },
         publish = ::publishTrack,
     )
 
+    private fun isPodcastItem(item: MediaItem?): Boolean =
+        item?.mediaId?.startsWith(PodcastEpisode.PODCAST_MEDIA_PREFIX) == true
+
     private fun publishTrack(track: NowPlayingTrack?) {
-        Radio.nowPlaying.value = track
         val p = player ?: return
         val item = p.currentMediaItem ?: return
+        if (isPodcastItem(item)) return
+        Radio.nowPlaying.value = track
         val station = Stations.find(item.mediaId) ?: return
         val metadata = station.toMediaItem().mediaMetadata.buildUpon()
             .setTitle(track?.title ?: station.name)
@@ -119,7 +123,7 @@ class RadioService : MediaSessionService() {
             .build()
 
         val raw = OkHttpDataSource.Factory(http)
-            .setUserAgent("RadioAZ/2.7")
+            .setUserAgent("RadioAZ/2.9")
             .setDefaultRequestProperties(mapOf("Icy-MetaData" to "1"))
 
         val counting = CountingFactory(DefaultDataSource.Factory(this, raw))
@@ -152,16 +156,27 @@ class RadioService : MediaSessionService() {
                     requestGeneration++
                     cancelRetry()
                 }
-                // Пауза пользователя закрывает сеть; временная потеря audio focus — нет.
+                val isPodcast = isPodcastItem(player?.currentMediaItem)
+                // Экономная пауза: закрывает сеть и для радио, и для подкастов (позиция подкаста сохраняется).
                 if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
                     retryAttempt = 0
                     if (!keepErrorOnStop) Radio.error.value = null
+                    if (isPodcast) {
+                        Radio.saveCurrentPodcastPosition(player?.currentPosition ?: 0L)
+                    }
                     player?.stop()
                 } else if (playWhenReady && player?.playbackState == Player.STATE_IDLE &&
                     player?.mediaItemCount != 0) {
-                    // Продолжение из шторки после экономной паузы (STATE_IDLE).
+                    // Продолжение из шторки или UI после экономной паузы (STATE_IDLE).
                     retryAttempt = 0
-                    player?.prepare()
+                    if (isPodcast) {
+                        val saved = Radio.currentEpisode.value?.let { Radio.podcastPositions[it.id] } ?: 0L
+                        player?.setPlaybackSpeed(Radio.podcastSpeed.value)
+                        player?.prepare()
+                        if (saved > 3_000L) player?.seekTo(saved)
+                    } else {
+                        player?.prepare()
+                    }
                 }
             }
 
@@ -179,15 +194,18 @@ class RadioService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                android.util.Log.i("RadioAZ", "playback_state=$playbackState station=${player?.currentMediaItem?.mediaId}")
+                android.util.Log.i("RadioAZ", "playback_state=$playbackState item=${player?.currentMediaItem?.mediaId}")
                 if (playbackState != Player.STATE_READY && playbackState != Player.STATE_IDLE) readySince = 0L
                 if (playbackState == Player.STATE_READY && readySince == 0L) {
                     readySince = SystemClock.elapsedRealtime()
                 }
+                if (playbackState == Player.STATE_ENDED && isPodcastItem(player?.currentMediaItem)) {
+                    Radio.clearCurrentPodcastPosition()
+                }
                 if (playbackState == Player.STATE_IDLE) {
                     cancelRetry()
                     streamMetadata.reset()
-                    publishTrack(null)
+                    if (!isPodcastItem(player?.currentMediaItem)) publishTrack(null)
                 }
             }
 
