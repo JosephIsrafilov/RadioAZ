@@ -8,8 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,10 +16,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,15 +36,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import coil.request.CachePolicy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 // ---------- палитра ----------
 private val Bg       = Color(0xFF080A0F)
@@ -59,6 +56,30 @@ private val Good     = Color(0xFF34D399)
 private val TextMain = Color(0xFFF4F7FC)
 private val TextDim  = Color(0xFF8791A6)
 private val Danger   = Color(0xFFFF5D7A)
+
+private enum class MainTab(val label: String) {
+    POP("Популярные"),
+    AZ("Azərbaycan"),
+    RU("Русские"),
+    PODCASTS("Подкасты"),
+    FAV("Избранное"),
+}
+
+private fun MainTab.toStationGroup(): Station.Group? = when (this) {
+    MainTab.POP -> Station.Group.POP
+    MainTab.AZ -> Station.Group.AZ
+    MainTab.RU -> Station.Group.RU
+    MainTab.FAV -> Station.Group.FAV
+    MainTab.PODCASTS -> null
+}
+
+private fun levelColor(level: PodcastLevel): Color = when (level) {
+    PodcastLevel.A1 -> Good
+    PodcastLevel.A2 -> Color(0xFF2DD4BF)
+    PodcastLevel.B1 -> Accent3
+    PodcastLevel.B2 -> Accent
+    PodcastLevel.C1 -> Accent2
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,9 +114,12 @@ private fun RadioApp() {
         onDispose { Radio.release() }
     }
 
-    var tab by remember { mutableStateOf(Station.Group.POP) }
+    var tab by remember { mutableStateOf(MainTab.POP) }
     var genre by remember { mutableStateOf<Genre?>(null) }
     var query by remember { mutableStateOf("") }
+    var podLevel by remember { mutableStateOf<PodcastLevel?>(null) }
+    var podTopic by remember { mutableStateOf<PodcastTopic?>(null) }
+    var selectedShow by remember { mutableStateOf<PodcastShow?>(null) }
     var full by remember { mutableStateOf(false) }
 
     val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
@@ -118,27 +142,61 @@ private fun RadioApp() {
                         Footer()
                         Spacer(Modifier.height(8.dp))
                     }
-                    // правая — список
+                    // правая — список станций или подкастов
                     Column(Modifier.weight(1f)) {
-                        Tabs(tab) { tab = it }
-                        if (tab == Station.Group.RU) GenreTabs(genre) { genre = it }
-                        SearchBar(query) { query = it }
-                        StationList(tab, query, genre, landscape = true)
+                        Tabs(tab) { newTab ->
+                            tab = newTab
+                            if (newTab != MainTab.PODCASTS) selectedShow = null
+                        }
+                        if (tab == MainTab.PODCASTS) {
+                            PodcastSection(
+                                level = podLevel,
+                                onLevel = { podLevel = it },
+                                topic = podTopic,
+                                onTopic = { podTopic = it },
+                                query = query,
+                                onQuery = { query = it },
+                                selectedShow = selectedShow,
+                                onSelectShow = { selectedShow = it },
+                                landscape = true
+                            )
+                        } else {
+                            if (tab == MainTab.RU) GenreTabs(genre) { genre = it }
+                            SearchBar(query, "Поиск станции") { query = it }
+                            StationList(tab.toStationGroup()!!, query, genre, landscape = true)
+                        }
                     }
                 }
             } else {
                 NowPlayingCompact(onExpand = { full = true })
-                Tabs(tab) { tab = it }
-                if (tab == Station.Group.RU) GenreTabs(genre) { genre = it }
-                SearchBar(query) { query = it }
-                StationList(tab, query, genre, landscape = false)
+                Tabs(tab) { newTab ->
+                    tab = newTab
+                    if (newTab != MainTab.PODCASTS) selectedShow = null
+                }
+                if (tab == MainTab.PODCASTS) {
+                    PodcastSection(
+                        level = podLevel,
+                        onLevel = { podLevel = it },
+                        topic = podTopic,
+                        onTopic = { podTopic = it },
+                        query = query,
+                        onQuery = { query = it },
+                        selectedShow = selectedShow,
+                        onSelectShow = { selectedShow = it },
+                        landscape = false
+                    )
+                } else {
+                    if (tab == MainTab.RU) GenreTabs(genre) { genre = it }
+                    SearchBar(query, "Поиск станции") { query = it }
+                    StationList(tab.toStationGroup()!!, query, genre, landscape = false)
+                }
             }
         }
         AnimatedVisibility(
             visible = full,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+            enter = androidx.compose.animation.fadeIn(tween(180)) +
                     androidx.compose.animation.slideInVertically(initialOffsetY = { it / 6 }),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
+            exit = androidx.compose.animation.fadeOut(tween(150))
         ) {
             FullPlayer(onClose = { full = false })
         }
@@ -162,11 +220,11 @@ private fun Header() {
         Column {
             Text("Radio AZ", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextMain)
             Text(
-            if (Radio.measuredMbh.value > 0.1)
-                "аудио ≈ %.1f МиБ/час".format(Radio.measuredMbh.value)
-            else "${Stations.all.size} станций · экономия трафика",
-            fontSize = 11.sp, color = if (Radio.measuredMbh.value > 0.1) Good.copy(alpha = .8f) else TextDim
-        )
+                if (Radio.measuredMbh.value > 0.1)
+                    "аудио ≈ %.1f МиБ/час".format(Radio.measuredMbh.value)
+                else "${Stations.all.size} станций · ${PodcastCatalog.all.size} подкастов",
+                fontSize = 11.sp, color = if (Radio.measuredMbh.value > 0.1) Good.copy(alpha = .8f) else TextDim
+            )
         }
         Spacer(Modifier.weight(1f))
 
@@ -186,24 +244,27 @@ private fun Header() {
             Box(
                 Modifier.clip(RoundedCornerShape(50))
                     .background(
-                        when (Radio.quality.value) {
-                            Quality.ECO -> Good.copy(alpha = .18f)
-                            Quality.BALANCED -> Accent3.copy(alpha = .18f)
-                            Quality.HIGH -> TextDim.copy(alpha = .15f)
+                        when {
+                            Radio.isPodcastMode -> Accent2.copy(alpha = .22f)
+                            Radio.quality.value == Quality.ECO -> Good.copy(alpha = .18f)
+                            Radio.quality.value == Quality.BALANCED -> Accent3.copy(alpha = .18f)
+                            else -> TextDim.copy(alpha = .15f)
                         }
                     )
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    when (Radio.quality.value) {
-                        Quality.ECO -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "ECO"
-                        Quality.BALANCED -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "BAL"
-                        Quality.HIGH -> "HQ"
+                    when {
+                        Radio.isPodcastMode -> Radio.currentEpisode.value?.level?.code ?: "POD"
+                        Radio.quality.value == Quality.ECO -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "ECO"
+                        Radio.quality.value == Quality.BALANCED -> if (Radio.current.value?.let { Radio.hasAlt(it) } == false) "ОРИГ" else "BAL"
+                        else -> "HQ"
                     },
-                    color = when (Radio.quality.value) {
-                        Quality.ECO -> Good
-                        Quality.BALANCED -> Accent3
-                        Quality.HIGH -> TextDim
+                    color = when {
+                        Radio.isPodcastMode -> Accent2
+                        Radio.quality.value == Quality.ECO -> Good
+                        Radio.quality.value == Quality.BALANCED -> Accent3
+                        else -> TextDim
                     },
                     fontSize = 9.sp, fontWeight = FontWeight.Bold
                 )
@@ -211,8 +272,6 @@ private fun Header() {
         }
     }
 }
-
-
 
 /** Три режима качества: Эконом 32k / Баланс 64k / Оригинал. */
 @Composable
@@ -275,7 +334,8 @@ private fun ClockCard() {
     val mm = now.get(java.util.Calendar.MINUTE).toString().padStart(2, '0')
     val days = arrayOf("воскресенье","понедельник","вторник","среда","четверг","пятница","суббота")
     val months = arrayOf("января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря")
-    val dow = days[(now.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7]
+    // Calendar.SUNDAY == 1 .. Calendar.SATURDAY == 7
+    val dow = days[(now.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
     val date = "${now.get(java.util.Calendar.DAY_OF_MONTH)} ${months[now.get(java.util.Calendar.MONTH)]}"
 
     Row(
@@ -344,8 +404,8 @@ private fun Footer() {
         )
         Spacer(Modifier.weight(1f))
         Text(
-            "v" + (androidx.compose.ui.platform.LocalContext.current.packageManager
-                .getPackageInfo(androidx.compose.ui.platform.LocalContext.current.packageName, 0).versionName ?: ""),
+            "v" + (LocalContext.current.packageManager
+                .getPackageInfo(LocalContext.current.packageName, 0).versionName ?: ""),
             color = TextDim.copy(alpha = .4f), fontSize = 10.sp
         )
     }
@@ -353,20 +413,13 @@ private fun Footer() {
 
 // ---------- вкладки ----------
 @Composable
-private fun Tabs(sel: Station.Group, onSel: (Station.Group) -> Unit) {
-    val tabs = listOf(Station.Group.POP, Station.Group.AZ, Station.Group.RU, Station.Group.FAV)
+private fun Tabs(sel: MainTab, onSel: (MainTab) -> Unit) {
     LazyRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(tabs) { g ->
+        items(MainTab.entries) { g ->
             val active = g == sel
-            val label = when (g) {
-                Station.Group.POP -> "Популярные"
-                Station.Group.AZ -> "Azərbaycan"
-                Station.Group.RU -> "Русские"
-                Station.Group.FAV -> "Избранное"
-            }
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
@@ -377,12 +430,22 @@ private fun Tabs(sel: Station.Group, onSel: (Station.Group) -> Unit) {
                     .clickable { onSel(g) }
                     .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text(
-                    label,
-                    color = if (active) Color.White else TextDim,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = 14.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (g == MainTab.PODCASTS) {
+                        Icon(
+                            Icons.Rounded.Podcasts, null,
+                            tint = if (active) Color.White else Accent3,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        g.label,
+                        color = if (active) Color.White else TextDim,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = 14.sp
+                    )
+                }
             }
         }
     }
@@ -406,13 +469,309 @@ private fun GenreTabs(selected: Genre?, onSelect: (Genre?) -> Unit) {
     }
 }
 
+// ---------- подкасты ----------
+@Composable
+private fun PodcastSection(
+    level: PodcastLevel?,
+    onLevel: (PodcastLevel?) -> Unit,
+    topic: PodcastTopic?,
+    onTopic: (PodcastTopic?) -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    selectedShow: PodcastShow?,
+    onSelectShow: (PodcastShow?) -> Unit,
+    landscape: Boolean,
+) {
+    if (selectedShow != null) {
+        PodcastEpisodesView(show = selectedShow, onBack = { onSelectShow(null) })
+        return
+    }
+
+    // Фильтр по уровню CEFR (A1..C1)
+    LazyRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            FilterChip(
+                selected = level == null,
+                onClick = { onLevel(null) },
+                label = { Text("Все уровни") }
+            )
+        }
+        items(PodcastLevel.entries) { lv ->
+            FilterChip(
+                selected = level == lv,
+                onClick = { onLevel(if (level == lv) null else lv) },
+                label = { Text(lv.code) }
+            )
+        }
+    }
+
+    // Фильтр по тематике (Медицина и неврология, Новости, Финансы, Разговорный)
+    LazyRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            FilterChip(
+                selected = topic == null,
+                onClick = { onTopic(null) },
+                label = { Text("Все темы") }
+            )
+        }
+        items(PodcastTopic.entries) { tp ->
+            FilterChip(
+                selected = topic == tp,
+                onClick = { onTopic(if (topic == tp) null else tp) },
+                label = { Text(tp.label) }
+            )
+        }
+    }
+
+    SearchBar(query, "Поиск подкаста (A1, A2, неврология…)") { onQuery(it) }
+
+    val shows = remember(level, topic, query) {
+        PodcastCatalog.filter(level, topic, query)
+    }
+
+    if (shows.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.Podcasts, null, tint = TextDim, modifier = Modifier.size(44.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Подкасты не найдены", color = TextDim, fontSize = 14.sp)
+            }
+        }
+        return
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(if (landscape) 260.dp else 165.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(shows, key = { it.id }) { show ->
+            PodcastShowTile(show = show, onClick = { onSelectShow(show) })
+        }
+    }
+}
+
+@Composable
+private fun PodcastShowTile(show: PodcastShow, onClick: () -> Unit) {
+    val active = Radio.currentEpisode.value?.showId == show.id
+    val lvColor = levelColor(show.level)
+    val topicIcon = when (show.topic) {
+        PodcastTopic.MEDICINE -> Icons.Rounded.MedicalServices
+        PodcastTopic.NEWS -> Icons.Rounded.Newspaper
+        PodcastTopic.FINANCE -> Icons.Rounded.AccountBalance
+        PodcastTopic.GENERAL -> Icons.Rounded.RecordVoiceOver
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (active) Brush.linearGradient(listOf(lvColor.copy(alpha = .24f), Accent2.copy(alpha = .12f)))
+                else Brush.linearGradient(listOf(Card, Card))
+            )
+            .clickable { onClick() }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                .background(lvColor.copy(alpha = .18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(topicIcon, null, tint = lvColor, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(6.dp))
+                        .background(lvColor.copy(alpha = .20f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(show.level.code, color = lvColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    show.topic.label,
+                    color = TextDim,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                show.title,
+                color = TextMain,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                show.subtitle,
+                color = TextDim,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PodcastEpisodesView(show: PodcastShow, onBack: () -> Unit) {
+    var episodes by remember(show.id) { mutableStateOf<List<PodcastEpisode>>(emptyList()) }
+    var loading by remember(show.id) { mutableStateOf(true) }
+    var errorMsg by remember(show.id) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(show.id) { mutableStateOf(0) }
+    val lvColor = levelColor(show.level)
+
+    LaunchedEffect(show.id, reloadKey) {
+        loading = true
+        errorMsg = null
+        val result = PodcastFeedRepository.loadEpisodes(show, forceRefresh = reloadKey > 0)
+        result.onSuccess {
+            episodes = it
+            if (it.isEmpty()) errorMsg = "В ленте пока нет аудиовыпусков"
+        }.onFailure {
+            errorMsg = "Не удалось загрузить выпуски (${it.message ?: "нет сети"})"
+        }
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, null, tint = TextMain)
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(6.dp))
+                            .background(lvColor.copy(alpha = .20f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(show.level.label, color = lvColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(show.topic.label, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(show.title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = { reloadKey++ }) {
+                Icon(Icons.Rounded.Refresh, null, tint = TextDim)
+            }
+        }
+
+        when {
+            loading -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Accent)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Загрузка выпусков…", color = TextDim, fontSize = 13.sp)
+                    }
+                }
+            }
+            errorMsg != null -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                        Text(errorMsg!!, color = TextDim, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { reloadKey++ }) {
+                            Text("Повторить")
+                        }
+                    }
+                }
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(episodes, key = { it.id }) { ep ->
+                        val active = Radio.currentEpisode.value?.id == ep.id
+                        val playing = active && Radio.playing.value
+                        val savedMs = Radio.podcastPositions[ep.id] ?: 0L
+
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (active) Brush.linearGradient(listOf(lvColor.copy(alpha = .24f), Accent2.copy(alpha = .12f)))
+                                    else Brush.linearGradient(listOf(Card, Card))
+                                )
+                                .clickable {
+                                    if (active) Radio.toggle() else Radio.playEpisode(ep, episodes)
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(38.dp).clip(CircleShape)
+                                    .background(if (active) lvColor else CardHi),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    null,
+                                    tint = if (active) Bg else TextMain,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    ep.title,
+                                    color = TextMain,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (ep.pubDate.isNotEmpty()) {
+                                        Text(ep.pubDate, color = TextDim, fontSize = 11.sp)
+                                    }
+                                    if (ep.durationLabel.isNotEmpty()) {
+                                        Text("· ${ep.durationLabel}", color = Accent3, fontSize = 11.sp)
+                                    }
+                                    if (savedMs > 3_000L) {
+                                        Text("· с ${formatMillis(savedMs)}", color = Good, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---------- поиск ----------
 @Composable
-private fun SearchBar(q: String, onQ: (String) -> Unit) {
+private fun SearchBar(q: String, placeholder: String, onQ: (String) -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         OutlinedTextField(
             value = q, onValueChange = onQ,
-            placeholder = { Text("Поиск станции", color = TextDim, fontSize = 14.sp) },
+            placeholder = { Text(placeholder, color = TextDim, fontSize = 14.sp) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = TextDim, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
                 if (q.isNotEmpty()) IconButton(onClick = { onQ("") }) {
@@ -432,7 +791,7 @@ private fun SearchBar(q: String, onQ: (String) -> Unit) {
     }
 }
 
-// ---------- список ----------
+// ---------- список станций ----------
 @Composable
 private fun StationList(tab: Station.Group, query: String, genre: Genre?, landscape: Boolean) {
     val items = remember(tab, query, genre, Radio.favs.toList()) {
@@ -555,6 +914,55 @@ private fun stationImage(url: String): ImageRequest {
     }
 }
 
+// ---------- элементы плеера подкастов ----------
+@Composable
+private fun PodcastProgressBar() {
+    val pos = Radio.podcastPositionMs.value
+    val dur = Radio.podcastDurationMs.value
+    Column(Modifier.fillMaxWidth()) {
+        if (dur > 0L) {
+            Slider(
+                value = pos.coerceIn(0L, dur).toFloat(),
+                onValueChange = { Radio.seekTo(it.toLong()) },
+                valueRange = 0f..dur.toFloat(),
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = Accent3,
+                    activeTrackColor = Accent3,
+                    inactiveTrackColor = CardHi
+                )
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatMillis(pos), color = TextDim, fontSize = 10.sp)
+                Text(formatMillis(dur), color = TextDim, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedChip() {
+    val speeds = listOf(0.75f, 0.85f, 1.0f, 1.25f)
+    val current = Radio.podcastSpeed.value
+    val nextSpeed = speeds[(speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.03f }.let { if (it < 0) 2 else (it + 1) % speeds.size })]
+    Row(
+        Modifier.clip(RoundedCornerShape(50))
+            .background(if (current != 1.0f) Good.copy(alpha = .22f) else Card)
+            .clickable { Radio.setPodcastSpeed(nextSpeed) }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Speed, null, tint = if (current != 1.0f) Good else TextDim, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            "%.2gx".format(current),
+            color = if (current != 1.0f) Good else TextDim,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
 // ---------- «сейчас играет» ----------
 @Composable
 private fun BroadcastTrackDetails() {
@@ -586,57 +994,135 @@ private fun BroadcastTrackDetails() {
 
 @Composable
 private fun NowPlayingCompact(onExpand: () -> Unit) {
-    val st = Radio.current.value ?: return
-    Row(
+    val ep = Radio.currentEpisode.value
+    val st = Radio.current.value
+    if (ep == null && st == null) return
+
+    Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF1B2438), Color(0xFF111622))))
             .clickable { onExpand() }
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(12.dp)
     ) {
-        LogoBox(st, true)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(st.name, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when {
-                    Radio.buffering.value -> "Загрузка…"
-                    Radio.error.value != null -> Radio.error.value!!
-                    Radio.playing.value -> Radio.nowPlaying.value?.displayText ?: "Название трека пока недоступно"
-                    else -> "Пауза"
-                },
-                color = if (Radio.playing.value) Accent3 else TextDim, fontSize = 11.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-        }
-        IconButton(onClick = { Radio.prev() }) {
-            Icon(Icons.Rounded.SkipPrevious, null, tint = TextMain, modifier = Modifier.size(26.dp))
-        }
-        PlayPauseButton(46.dp)
-        IconButton(onClick = { Radio.next() }) {
-            Icon(Icons.Rounded.SkipNext, null, tint = TextMain, modifier = Modifier.size(26.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (ep != null) {
+                val lvColor = levelColor(ep.level)
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                        .background(lvColor.copy(alpha = .22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(ep.level.code, color = lvColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(ep.title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when {
+                            Radio.buffering.value -> "Загрузка…"
+                            Radio.error.value != null -> Radio.error.value!!
+                            else -> "${ep.showTitle} · ${formatMillis(Radio.podcastPositionMs.value)}"
+                        },
+                        color = if (Radio.playing.value) Accent3 else TextDim, fontSize = 11.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { Radio.seekRelative(-15_000L) }) {
+                    Icon(Icons.Rounded.Replay10, null, tint = TextMain, modifier = Modifier.size(24.dp))
+                }
+                PlayPauseButton(44.dp)
+                IconButton(onClick = { Radio.seekRelative(15_000L) }) {
+                    Icon(Icons.Rounded.Forward10, null, tint = TextMain, modifier = Modifier.size(24.dp))
+                }
+            } else if (st != null) {
+                LogoBox(st, true)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(st.name, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when {
+                            Radio.buffering.value -> "Загрузка…"
+                            Radio.error.value != null -> Radio.error.value!!
+                            Radio.playing.value -> Radio.nowPlaying.value?.displayText ?: "Название трека пока недоступно"
+                            else -> "Пауза"
+                        },
+                        color = if (Radio.playing.value) Accent3 else TextDim, fontSize = 11.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { Radio.prev() }) {
+                    Icon(Icons.Rounded.SkipPrevious, null, tint = TextMain, modifier = Modifier.size(26.dp))
+                }
+                PlayPauseButton(46.dp)
+                IconButton(onClick = { Radio.next() }) {
+                    Icon(Icons.Rounded.SkipNext, null, tint = TextMain, modifier = Modifier.size(26.dp))
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun NowPlayingBig(onExpand: () -> Unit, compact: Boolean = false) {
+    val ep = Radio.currentEpisode.value
     val st = Radio.current.value
+
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF1B2438), Color(0xFF0F1420))))
-            .clickable { onExpand() }
+            .clickable { if (ep != null || st != null) onExpand() }
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (ep != null) {
+            val lvColor = levelColor(ep.level)
+            Box(
+                Modifier.size(if (compact) 96.dp else 130.dp).clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(lvColor.copy(alpha = .35f), Accent2.copy(alpha = .28f)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.Podcasts, null, tint = lvColor, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(ep.level.code, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(ep.title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
+            Text("${ep.showTitle} · ${ep.topic.label}", color = TextDim, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            PodcastProgressBar()
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { Radio.seekRelative(-15_000L) }) {
+                    Icon(Icons.Rounded.Replay10, null, tint = TextMain, modifier = Modifier.size(30.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                PlayPauseButton(if (compact) 54.dp else 64.dp)
+                Spacer(Modifier.width(10.dp))
+                IconButton(onClick = { Radio.seekRelative(15_000L) }) {
+                    Icon(Icons.Rounded.Forward10, null, tint = TextMain, modifier = Modifier.size(30.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpeedChip()
+                SleepChip()
+            }
+            return@Column
+        }
+
         if (st == null) {
             Icon(Icons.Rounded.Radio, null, tint = TextDim, modifier = Modifier.size(60.dp))
             Spacer(Modifier.height(14.dp))
-            Text("Выбери станцию →", color = TextDim, fontSize = 14.sp)
+            Text("Выбери станцию или подкаст →", color = TextDim, fontSize = 14.sp, textAlign = TextAlign.Center)
             return@Column
         }
+
         Box(
             Modifier.size(if (compact) 118.dp else 150.dp).clip(RoundedCornerShape(26.dp))
                 .background(Brush.linearGradient(listOf(Accent, Accent2))),
@@ -753,60 +1239,131 @@ private fun SleepChip() {
 // ---------- полноэкранный плеер ----------
 @Composable
 private fun FullPlayer(onClose: () -> Unit) {
-    val st = Radio.current.value ?: return
+    val ep = Radio.currentEpisode.value
+    val st = Radio.current.value
+    if (ep == null && st == null) return
     val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
 
     Box(
         Modifier.fillMaxSize()
-            .background(Bg)   // сначала непрозрачный слой, иначе видно главный экран
+            .background(Bg) // сначала непрозрачный слой, иначе видно главный экран
             .background(Brush.radialGradient(listOf(Accent.copy(alpha = .28f), Color.Transparent), radius = 1600f))
     ) {
-        Row(
-            Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // обложка
-            Box(
-                Modifier.size(if (landscape) 260.dp else 200.dp).clip(RoundedCornerShape(32.dp))
-                    .background(Brush.linearGradient(listOf(Accent, Accent2))),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(st.name.filter { it.isLetter() }.take(2).uppercase(),
-                    color = TextDim, fontSize = 60.sp, fontWeight = FontWeight.Bold)
-                AsyncImage(
-                    model = stationImage(st.artwork), contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                )
-            }
-            Spacer(Modifier.width(32.dp))
-            Column(Modifier.weight(1f)) {
-                Text(st.name, color = TextMain, fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-                Text("${st.sub} · ${st.bitrate} kbps ${st.codec}", color = TextDim, fontSize = 14.sp)
-                Spacer(Modifier.height(8.dp))
-                BroadcastTrackDetails()
-                Spacer(Modifier.height(24.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { Radio.prev() }, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, null, tint = TextMain, modifier = Modifier.size(38.dp))
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    PlayPauseButton(80.dp)
-                    Spacer(Modifier.width(16.dp))
-                    IconButton(onClick = { Radio.next() }, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.SkipNext, null, tint = TextMain, modifier = Modifier.size(38.dp))
+        val cover: @Composable () -> Unit = {
+            if (ep != null) {
+                val lvColor = levelColor(ep.level)
+                Box(
+                    Modifier.size(if (landscape) 240.dp else 180.dp).clip(RoundedCornerShape(32.dp))
+                        .background(Brush.linearGradient(listOf(lvColor.copy(alpha = .35f), Accent2.copy(alpha = .3f)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.Podcasts, null, tint = lvColor, modifier = Modifier.size(64.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(ep.level.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Трафик: %.1f МБ".format(Radio.megabytes.value), color = TextDim, fontSize = 13.sp)
-                    Spacer(Modifier.width(16.dp))
-                    SleepChip()
+            } else if (st != null) {
+                Box(
+                    Modifier.size(if (landscape) 250.dp else 200.dp).clip(RoundedCornerShape(32.dp))
+                        .background(Brush.linearGradient(listOf(Accent, Accent2))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(st.name.filter { it.isLetter() }.take(2).uppercase(),
+                        color = TextDim, fontSize = 60.sp, fontWeight = FontWeight.Bold)
+                    AsyncImage(
+                        model = stationImage(st.artwork), contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    )
                 }
             }
         }
+
+        val controls: @Composable (Modifier) -> Unit = { mod ->
+            Column(
+                mod,
+                horizontalAlignment = if (landscape) Alignment.Start else Alignment.CenterHorizontally
+            ) {
+                if (ep != null) {
+                    Text(ep.title, color = TextMain, fontSize = if (landscape) 26.sp else 22.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (landscape) TextAlign.Start else TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text("${ep.showTitle} · ${ep.topic.label}", color = TextDim, fontSize = 14.sp,
+                        textAlign = if (landscape) TextAlign.Start else TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    PodcastProgressBar()
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { Radio.seekRelative(-15_000L) }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.Replay10, null, tint = TextMain, modifier = Modifier.size(38.dp))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        PlayPauseButton(80.dp)
+                        Spacer(Modifier.width(16.dp))
+                        IconButton(onClick = { Radio.seekRelative(15_000L) }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.Forward10, null, tint = TextMain, modifier = Modifier.size(38.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SpeedChip()
+                        SleepChip()
+                    }
+                } else if (st != null) {
+                    Text(st.name, color = TextMain, fontSize = if (landscape) 30.sp else 24.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (landscape) TextAlign.Start else TextAlign.Center)
+                    Spacer(Modifier.height(4.dp))
+                    Text("${st.sub} · ${st.bitrate} kbps ${st.codec}", color = TextDim, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    BroadcastTrackDetails()
+                    Spacer(Modifier.height(24.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { Radio.prev() }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.SkipPrevious, null, tint = TextMain, modifier = Modifier.size(38.dp))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        PlayPauseButton(80.dp)
+                        Spacer(Modifier.width(16.dp))
+                        IconButton(onClick = { Radio.next() }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.SkipNext, null, tint = TextMain, modifier = Modifier.size(38.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Трафик: %.1f МБ".format(Radio.megabytes.value), color = TextDim, fontSize = 13.sp)
+                        Spacer(Modifier.width(16.dp))
+                        SleepChip()
+                    }
+                }
+            }
+        }
+
+        if (landscape) {
+            Row(
+                Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                cover()
+                Spacer(Modifier.width(32.dp))
+                controls(Modifier.weight(1f))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 56.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                cover()
+                Spacer(Modifier.height(24.dp))
+                controls(Modifier.fillMaxWidth())
+            }
+        }
+
         // закрыть
         Box(
             Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
